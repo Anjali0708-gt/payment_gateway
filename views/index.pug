@@ -1,0 +1,49 @@
+doctype html
+html
+  head
+    title= title
+    script(src="https://checkout.razorpay.com/v1/checkout.js")
+  body
+    h1= title
+    button#payBtn Pay ₹5
+
+    script.
+      const btn = document.getElementById("payBtn");
+
+      btn.onclick = async () => {
+        console.log("Button clicked ✅");
+
+        try {
+          // Call backend to create order
+          const res = await fetch('/payment/createorder', { method: 'POST' });
+          const order = await res.json();
+          console.log("Order:", order);
+
+          const options = {
+            key: "#{process.env.RAZORPAY_KEY_ID}", // Public key, safe to expose
+            amount: order.amount,
+            currency: order.currency,
+            name: "Demo Payment",
+            description: "Test Transaction",
+            order_id: order.id,
+            handler: async function (response) {
+              // Send payment response to backend to verify
+              const verifyRes = await fetch('/payment/verifypayment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(response)
+              });
+              const result = await verifyRes.text();
+              document.body.innerHTML = result;
+            },
+            theme: { color: "#3399cc" }
+          };
+
+          const rzp = new Razorpay(options);
+          rzp.open();
+
+        } catch (err) {
+          console.error("Error ❌", err);
+          alert("Something went wrong!");
+        }
+      };
