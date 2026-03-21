@@ -23,8 +23,6 @@ mongoose.connect(process.env.MONGO_URL)
 .catch((e)=> console.log("error of database",e.message))
 
 App.use("/payment",paymentroute);
-console.log("Key:", process.env.API_KEY);
-console.log("Secret:", process.env.API_SECRET);
 
 const PORT=process.env.PORT||5000
 

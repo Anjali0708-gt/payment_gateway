@@ -4,18 +4,21 @@ import Razorpay from 'razorpay';
  import crypto from 'crypto'
  
  dotenv.config();
+ console.log("API_KEY:", `"${process.env.API_KEY}"`);
+console.log("API_SECRET:", `"${process.env.API_SECRET}"`);
 
  const  razorpay  =new  Razorpay (
     {
-          key_id: process.env.API_KEY,       // your public key
-          key_secret: process.env.API_SECRET 
+          key_id: process.env.API_KEY.trim(),  
+           // your public key
+          key_secret: process.env.API_SECRET.trim() 
     }
 )
 
 export const home = (req,res) => {
     res.render("index", {
         title: "Payment Gateway",
-        key_id: process.env.API_KEY  // send public key to Pug
+        key_id: process.env.API_KEY.trim()  // send public key to Pug
     });
 };
 
@@ -31,6 +34,8 @@ export const createorder = async(req,res)=>
         receipt: receiptId
 
     };
+    console.log("Creating Razorpay order with options:", option);
+    
     const order= await razorpay.orders.create(option);
     console.log("Order:", order);
     await payment.create(
@@ -54,23 +59,31 @@ export const verifypayment =async (req,res)=>
     try
     {
         const{ razorpay_payment_id, razorpay_order_id, razorpay_signature}=req.body;
-        const body= razorpay_order_id + "||"  +  razorpay_payment_id ;
-        const signature= crypto
-        .createHmac('sha256', process.env.API_SECRET)
+        const body= razorpay_order_id + "|"  +  razorpay_payment_id ;
+        const expectedSignature= crypto
+        .createHmac('sha256', process.env.API_SECRET.trim())
         .update(body)
         .digest("hex");
 
-    
-     if(signature=== razorpay_signature)
-     {
-        console.log("sucessfull payment");
-        res.status(200).json("sucessful verification")
-     }
-     else{
-        console.log("error ocuur");
-        res.status(500).json("error occur in verification");
-        
-     }
+        console.log("Razorpay payment id:", razorpay_payment_id);
+        console.log("Razorpay order id:", razorpay_order_id);
+        console.log("Razorpay signature:", razorpay_signature);
+        console.log("Computed signature:", expectedSignature);
+
+    if (expectedSignature === razorpay_signature) {
+  // Update your payment document
+  await payment.updateOne(
+    { orderid: razorpay_order_id },
+    {
+      payment_id: razorpay_payment_id,
+      status: "paid"
+    }
+  );
+  res.status(200).send("Payment verified successfully");
+} else {
+  res.status(400).send("Payment verification failed");
+  
+}
     }
 
     catch(err)
